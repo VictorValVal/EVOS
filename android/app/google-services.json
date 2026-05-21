@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "981056393762",
+    "project_id": "evos-5f84f",
+    "storage_bucket": "evos-5f84f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:981056393762:android:27c25da29a5578a5aaf07b",
+        "android_client_info": {
+          "package_name": "com.example.evos"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "981056393762-b8cb56md0kkmbokjaeo79mud20kgnjl7.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.evos",
+            "certificate_hash": "960a787b0419478fe178cad261b5ea4d9dea702e"
+          }
+        },
+        {
+          "client_id": "981056393762-hepe5pa08j1h1oge4tupsuaql2d0cau0.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCqMh42UQo_0ZmxXZE7IFsHaCpbMnxXHec"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "981056393762-hepe5pa08j1h1oge4tupsuaql2d0cau0.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

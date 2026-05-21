@@ -1,0 +1,50 @@
+name: evos
+description: "Aplicación EVOS para seguimiento de entrenamientos y evolución física."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  firebase_core: ^4.2.1
+  firebase_auth: ^6.1.2
+  cloud_firestore: ^6.0.3
+  firebase_storage: ^13.0.3
+  google_sign_in: ^6.2.2
+
+  provider: ^6.1.5
+  image_picker: ^1.2.1
+  http: ^1.2.2
+  fl_chart: ^1.1.1
+  intl: ^0.20.2
+  uuid: ^4.5.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+
+  flutter_launcher_icons: ^0.14.3
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/logo.png
+    - assets/images/logo_text.png
+
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/logo.png"
+
+  adaptive_icon_background: "#000000"
+  adaptive_icon_foreground: "assets/icon/logo.png"
