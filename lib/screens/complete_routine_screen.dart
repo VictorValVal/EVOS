@@ -7,10 +7,13 @@ import 'package:flutter/material.dart';
 
 class CompleteRoutineScreen extends StatefulWidget {
   final Routine routine;
+  final DateTime? selectedDate;
+  
 
   const CompleteRoutineScreen({
     super.key,
     required this.routine,
+    this.selectedDate,
   });
 
   @override
@@ -23,12 +26,13 @@ class _CompleteRoutineScreenState extends State<CompleteRoutineScreen> {
       RoutineCompletionService();
 
   final List<String> _completedExerciseIds = [];
+  
 
   Future<void> _finishRoutine() async {
     await _completionService.completeRoutine(
       routineId: widget.routine.id,
       routineName: widget.routine.name,
-      date: DateTime.now(),
+      date: widget.selectedDate ?? DateTime.now(),
     );
 
     if (!mounted) return;
@@ -39,9 +43,7 @@ class _CompleteRoutineScreenState extends State<CompleteRoutineScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => CompleteWorkoutScreen(
-          exercise: exercise,
-        ),
+        builder: (_) => CompleteWorkoutScreen(exercise: exercise),
       ),
     );
 
@@ -55,9 +57,7 @@ class _CompleteRoutineScreenState extends State<CompleteRoutineScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.routine.name),
-      ),
+      appBar: AppBar(title: Text(widget.routine.name)),
       body: StreamBuilder<List<Exercise>>(
         stream: _exerciseService.getExercises(),
         builder: (context, snapshot) {
@@ -67,7 +67,8 @@ class _CompleteRoutineScreenState extends State<CompleteRoutineScreen> {
             return widget.routine.exerciseIds.contains(exercise.id);
           }).toList();
 
-          final completedAll = routineExercises.isNotEmpty &&
+          final completedAll =
+              routineExercises.isNotEmpty &&
               _completedExerciseIds.length == routineExercises.length;
 
           return ListView(

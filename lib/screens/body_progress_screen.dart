@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:evos/models/body_progress.dart';
 import 'package:evos/screens/photo_evolution_screen.dart';
+import 'package:evos/services/cloudinary_service.dart';
 import 'package:evos/services/progress_service.dart';
 import 'package:evos/widgets/body_weight_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 class BodyProgressScreen extends StatelessWidget {
   const BodyProgressScreen({super.key});
@@ -12,9 +16,7 @@ class BodyProgressScreen extends StatelessWidget {
     final ProgressService progressService = ProgressService();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Peso corporal'),
-      ),
+      appBar: AppBar(title: const Text('Peso corporal')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           _showAddWeightDialog(context, progressService);
@@ -28,15 +30,11 @@ class BodyProgressScreen extends StatelessWidget {
           final progress = snapshot.data ?? [];
 
           if (progress.isEmpty) {
-            return const Center(
-              child: Text(
-                'Todavía no hay registros.',
-              ),
-            );
+            return const Center(child: Text('Todavía no hay registros.'));
           }
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
             children: [
               Card(
                 child: Padding(
@@ -48,7 +46,6 @@ class BodyProgressScreen extends StatelessWidget {
                   ),
                 ),
               ),
-
               Card(
                 child: ListTile(
                   leading: const Icon(Icons.photo_library),
@@ -67,23 +64,16 @@ class BodyProgressScreen extends StatelessWidget {
                   },
                 ),
               ),
-
               const SizedBox(height: 12),
-
               const Text(
                 'Historial',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               ),
-
               const SizedBox(height: 10),
-
               ...progress.reversed.map((item) {
                 return Card(
                   child: ListTile(
-                    leading: item.photoUrl != null
+                    leading: item.photoUrl != null && item.photoUrl!.isNotEmpty
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(10),
                             child: Image.network(
@@ -107,9 +97,7 @@ class BodyProgressScreen extends StatelessWidget {
                           ),
                     title: Text(
                       '${item.weight.toStringAsFixed(1)} kg',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     subtitle: Text(
                       '${item.date.day}/${item.date.month}/${item.date.year}',
@@ -163,45 +151,120 @@ class BodyProgressScreen extends StatelessWidget {
     ProgressService progressService,
   ) {
     final TextEditingController controller = TextEditingController();
+    final ImagePicker picker = ImagePicker();
+    final CloudinaryService cloudinaryService = CloudinaryService();
+
+    File? selectedImage;
+    bool isSaving = false;
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (_) {
-        return AlertDialog(
-          title: const Text('Añadir peso'),
-          content: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Peso corporal',
-              suffixText: 'kg',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text('Cancelar'),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final weight = double.tryParse(controller.text);
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('Añadir peso'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: controller,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Peso corporal',
+                        suffixText: 'kg',
+                      ),
+                    ),
 
-                if (weight == null) return;
+                    const SizedBox(height: 16),
 
-                await progressService.addBodyProgress(
-                  weight: weight,
-                  photoUrl: null,
-                );
+                    if (selectedImage != null)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.file(
+                          selectedImage!,
+                          height: 130,
+                          width: 220,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
 
-                if (context.mounted) {
-                  Navigator.pop(context);
-                }
-              },
-              child: const Text('Guardar'),
-            ),
-          ],
+                    if (selectedImage != null) const SizedBox(height: 12),
+
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final image = await picker.pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 80,
+                        );
+
+                        if (image != null) {
+                          setState(() {
+                            selectedImage = File(image.path);
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.photo_camera),
+                      label: Text(
+                        selectedImage == null ? 'Añadir foto' : 'Cambiar foto',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving
+                      ? null
+                      : () {
+                          Navigator.pop(context);
+                        },
+                  child: const Text('Cancelar'),
+                ),
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final weight = double.tryParse(
+                            controller.text.replaceAll(',', '.'),
+                          );
+
+                          if (weight == null) return;
+
+                          setState(() {
+                            isSaving = true;
+                          });
+
+                          String? photoUrl;
+
+                          if (selectedImage != null) {
+                            photoUrl = await cloudinaryService.uploadImage(
+                              selectedImage!,
+                            );
+                          }
+
+                          await progressService.addBodyProgress(
+                            weight: weight,
+                            photoUrl: photoUrl,
+                          );
+
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                          }
+                        },
+                  child: isSaving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Guardar'),
+                ),
+              ],
+            );
+          },
         );
       },
     );

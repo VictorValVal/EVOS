@@ -4,6 +4,7 @@ import 'package:evos/services/routine_completion_service.dart';
 import 'package:evos/services/routine_service.dart';
 import 'package:flutter/material.dart';
 import 'package:evos/core/app_theme.dart';
+import 'package:evos/screens/complete_routine_screen.dart';
 
 class FullCalendarScreen extends StatefulWidget {
   const FullCalendarScreen({super.key});
@@ -18,6 +19,18 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
       RoutineCompletionService();
 
   DateTime _visibleMonth = DateTime(DateTime.now().year, DateTime.now().month);
+
+  List<Routine> _scheduledRoutinesForDay(List<Routine> routines, DateTime day) {
+    return routines.where((routine) {
+      final createdAt = DateTime(
+        routine.createdAt.year,
+        routine.createdAt.month,
+        routine.createdAt.day,
+      );
+
+      return routine.weekdays.contains(day.weekday) && !day.isBefore(createdAt);
+    }).toList();
+  }
 
   void _previousMonth() {
     setState(() {
@@ -52,7 +65,11 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
 
   List<DateTime?> _calendarDays() {
     final firstDay = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
-    final totalDays = DateTime(_visibleMonth.year, _visibleMonth.month + 1, 0).day;
+    final totalDays = DateTime(
+      _visibleMonth.year,
+      _visibleMonth.month + 1,
+      0,
+    ).day;
 
     final emptyStartDays = firstDay.weekday - 1;
 
@@ -79,14 +96,17 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
 
   int _scheduledCountForDay(List<Routine> routines, DateTime day) {
     return routines.where((routine) {
-      return routine.weekdays.contains(day.weekday);
+      final createdAt = DateTime(
+        routine.createdAt.year,
+        routine.createdAt.month,
+        routine.createdAt.day,
+      );
+
+      return routine.weekdays.contains(day.weekday) && !day.isBefore(createdAt);
     }).length;
   }
 
-  int _completedCountForDay(
-    List<RoutineCompletion> completions,
-    DateTime day,
-  ) {
+  int _completedCountForDay(List<RoutineCompletion> completions, DateTime day) {
     final key = _completionService.dateKey(day);
 
     return completions.where((completion) {
@@ -98,6 +118,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
     required DateTime day,
     required int scheduled,
     required int completed,
+    required List<Routine> routines,
   }) {
     final today = DateTime.now();
 
@@ -109,7 +130,18 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
       return Colors.green;
     }
 
-    if (day.isBefore(DateTime(today.year, today.month, today.day))) {
+    final hasOldRoutine = routines.any((routine) {
+      final createdAt = DateTime(
+        routine.createdAt.year,
+        routine.createdAt.month,
+        routine.createdAt.day,
+      );
+
+      return routine.weekdays.contains(day.weekday) && !day.isBefore(createdAt);
+    });
+
+    if (hasOldRoutine &&
+        day.isBefore(DateTime(today.year, today.month, today.day))) {
       return Colors.red;
     }
 
@@ -138,9 +170,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
     final calendarDays = _calendarDays();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Calendario de entrenamientos'),
-      ),
+      appBar: AppBar(title: const Text('Calendario de entrenamientos')),
       body: StreamBuilder<List<Routine>>(
         stream: _routineService.getRoutines(),
         builder: (context, routineSnapshot) {
@@ -200,10 +230,10 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
                     itemCount: calendarDays.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 7,
-                      mainAxisSpacing: 8,
-                      crossAxisSpacing: 8,
-                    ),
+                          crossAxisCount: 7,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                        ),
                     itemBuilder: (context, index) {
                       final day = calendarDays[index];
 
@@ -217,6 +247,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
                         day: day,
                         scheduled: scheduled,
                         completed: completed,
+                        routines: routines,
                       );
 
                       final isToday = _sameDate(day, DateTime.now());
@@ -230,22 +261,102 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
                             completed: completed,
                           );
 
-                          showDialog(
+                          final routinesForDay = _scheduledRoutinesForDay(
+                            routines,
+                            day,
+                          );
+
+                          showModalBottomSheet(
                             context: context,
+                            backgroundColor: const Color(0xFF111111),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(24),
+                              ),
+                            ),
                             builder: (_) {
-                              return AlertDialog(
-                                title: Text(
-                                  '${day.day}/${day.month}/${day.year}',
-                                ),
-                                content: Text(
-                                  'Estado: $status\nRutinas programadas: $scheduled\nRutinas completadas: $completed',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(context),
-                                    child: const Text('Cerrar'),
+                              if (routinesForDay.isEmpty) {
+                                return Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Text(
+                                    'No hay rutinas programadas para el ${day.day}/${day.month}/${day.year}.',
+                                    style: const TextStyle(fontSize: 16),
                                   ),
-                                ],
+                                );
+                              }
+
+                              return Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${day.day}/${day.month}/${day.year}',
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Estado: $status · $completed/$scheduled completadas',
+                                      style: TextStyle(
+                                        color: Colors.white.withOpacity(0.7),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    ...routinesForDay.map((routine) {
+                                      final isCompleted = completions.any((
+                                        completion,
+                                      ) {
+                                        return completion.dateKey ==
+                                                _completionService.dateKey(
+                                                  day,
+                                                ) &&
+                                            completion.routineId == routine.id;
+                                      });
+
+                                      return Card(
+                                        child: ListTile(
+                                          leading: Icon(
+                                            isCompleted
+                                                ? Icons.check_circle
+                                                : Icons.pending_actions,
+                                            color: isCompleted
+                                                ? Colors.green
+                                                : Colors.orange,
+                                          ),
+                                          title: Text(routine.name),
+                                          subtitle: Text(
+                                            isCompleted
+                                                ? 'Completada · toca para revisar'
+                                                : '${routine.exerciseIds.length} ejercicios pendientes',
+                                          ),
+                                          trailing: Icon(
+                                            isCompleted
+                                                ? Icons.edit
+                                                : Icons.arrow_forward_ios,
+                                          ),
+                                          onTap: () {
+                                            Navigator.pop(context);
+
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    CompleteRoutineScreen(
+                                                      routine: routine,
+                                                      selectedDate: day,
+                                                    ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      );
+                                    }),
+                                  ],
+                                ),
                               );
                             },
                           );
@@ -273,14 +384,16 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
                                 scheduled == 0
                                     ? Icons.remove
                                     : completed >= scheduled
-                                        ? Icons.check
-                                        : day.isBefore(DateTime(
-                                            DateTime.now().year,
-                                            DateTime.now().month,
-                                            DateTime.now().day,
-                                          ))
-                                            ? Icons.close
-                                            : Icons.schedule,
+                                    ? Icons.check
+                                    : day.isBefore(
+                                        DateTime(
+                                          DateTime.now().year,
+                                          DateTime.now().month,
+                                          DateTime.now().day,
+                                        ),
+                                      )
+                                    ? Icons.close
+                                    : Icons.schedule,
                                 size: 16,
                                 color: color,
                               ),
@@ -295,10 +408,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
 
                   const Text(
                     'Leyenda',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
 
                   const SizedBox(height: 8),
@@ -333,19 +443,13 @@ class _LegendItem extends StatelessWidget {
   final Color color;
   final String text;
 
-  const _LegendItem({
-    required this.color,
-    required this.text,
-  });
+  const _LegendItem({required this.color, required this.text});
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
       dense: true,
-      leading: CircleAvatar(
-        radius: 8,
-        backgroundColor: color,
-      ),
+      leading: CircleAvatar(radius: 8, backgroundColor: color),
       title: Text(text),
     );
   }

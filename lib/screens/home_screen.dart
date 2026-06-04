@@ -6,6 +6,7 @@ import 'package:evos/services/routine_completion_service.dart';
 import 'package:evos/services/routine_service.dart';
 import 'package:flutter/material.dart';
 import 'package:evos/core/app_theme.dart';
+import 'package:evos/screens/complete_routine_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -210,7 +211,14 @@ class HomeScreen extends StatelessWidget {
                         final day = weekDays[index];
 
                         final routinesForDay = routines.where((routine) {
-                          return routine.weekdays.contains(day.weekday);
+                          final createdAt = DateTime(
+                            routine.createdAt.year,
+                            routine.createdAt.month,
+                            routine.createdAt.day,
+                          );
+
+                          return routine.weekdays.contains(day.weekday) &&
+                              !day.isBefore(createdAt);
                         }).length;
 
                         final completedForDay = completions.where((completion) {
@@ -228,11 +236,26 @@ class HomeScreen extends StatelessWidget {
                         if (routinesForDay > 0 &&
                             completedForDay >= routinesForDay) {
                           statusColor = Colors.green;
-                        } else if (routinesForDay > 0 &&
-                            day.isBefore(
-                              DateTime(today.year, today.month, today.day),
-                            )) {
-                          statusColor = Colors.red;
+                        } else if (routinesForDay > 0) {
+                          final hasOldRoutine = routines.any((routine) {
+                            final createdAt = DateTime(
+                              routine.createdAt.year,
+                              routine.createdAt.month,
+                              routine.createdAt.day,
+                            );
+
+                            return routine.weekdays.contains(day.weekday) &&
+                                !day.isBefore(createdAt);
+                          });
+
+                          if (hasOldRoutine &&
+                              day.isBefore(
+                                DateTime(today.year, today.month, today.day),
+                              )) {
+                            statusColor = Colors.red;
+                          } else {
+                            statusColor = Colors.orange;
+                          }
                         } else if (routinesForDay > 0) {
                           statusColor = Colors.orange;
                         }
@@ -243,7 +266,9 @@ class HomeScreen extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: statusColor.withOpacity(0.18),
                             border: Border.all(
-                              color: isToday ? AppTheme.primaryBlue : statusColor,
+                              color: isToday
+                                  ? AppTheme.primaryBlue
+                                  : statusColor,
                               width: isToday ? 2 : 1,
                             ),
                             borderRadius: BorderRadius.circular(12),
